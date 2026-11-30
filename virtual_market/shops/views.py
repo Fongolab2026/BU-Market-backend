@@ -348,6 +348,19 @@ class BoutiqueRequestViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["patch"], url_path="validate")
     def validate(self, request, pk=None):
         boutique = self.get_object()
+        contact_number = boutique.phone or boutique.whatsapp
+        if contact_number and User.objects.filter(phone=contact_number).exclude(
+            pk=boutique.owner_id
+        ).exists():
+            field = "phone" if boutique.phone else "whatsapp"
+            from rest_framework.exceptions import ValidationError
+
+            raise ValidationError({
+                field: [
+                    "Ce numéro est déjà associé à un autre compte. La demande doit être corrigée."
+                ]
+            })
+
         was_pending = boutique.status == BoutiqueRequest.Status.PENDING
         boutique.status = BoutiqueRequest.Status.VALIDATED
         boutique.save(update_fields=["status"])

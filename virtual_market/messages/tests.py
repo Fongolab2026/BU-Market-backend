@@ -58,7 +58,7 @@ class MessagesAPITests(APITestCase):
         self.client.force_authenticate(self.alice)
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['count'], 2)
+        self.assertEqual(response.data['total'], 2)
 
     def test_inbox_and_sent(self):
         Message.objects.create(sender=self.alice, receiver=self.bob, content='a->b')
@@ -67,8 +67,8 @@ class MessagesAPITests(APITestCase):
         self.client.force_authenticate(self.bob)
         inbox = self.client.get(reverse('message-inbox'))
         sent = self.client.get(reverse('message-sent'))
-        self.assertEqual(inbox.data['count'], 2)
-        self.assertEqual(sent.data['count'], 0)
+        self.assertEqual(inbox.data['total'], 2)
+        self.assertEqual(sent.data['total'], 0)
 
     def test_conversation_is_isolated_to_two_users(self):
         Message.objects.create(sender=self.alice, receiver=self.bob, content='a->b')

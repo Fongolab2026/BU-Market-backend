@@ -1,4 +1,5 @@
 from django.urls import reverse
+from commande.models import Order, OrderItem
 from notification.models import Notification
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -55,12 +56,32 @@ class ShopReviewAPITests(APITestCase):
     def results(response):
         return response.data.get("results", response.data)
 
+    def complete_purchase(self, buyer, shop=None):
+        shop = shop or self.seller
+        order = Order.objects.create(user=buyer, status=Order.Status.COMPLETED)
+        OrderItem.objects.create(
+            order=order,
+            seller=shop,
+            product_name="Produit acheté",
+            shop_name=shop.shop_display_name,
+            quantity=1,
+            price="1.00",
+        )
+        return order
+
     def test_create_requires_authentication(self):
         response = self.client.post(self.list_url, self.payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_review_requires_a_completed_purchase_from_that_shop(self):
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(self.list_url, self.payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(ShopReview.objects.filter(user=self.buyer).exists())
+
     def test_buyer_can_review_validated_shop(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         response = self.client.post(self.list_url, self.payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["note"], 4)
@@ -69,6 +90,7 @@ class ShopReviewAPITests(APITestCase):
 
     def test_seller_can_review_another_shop(self):
         self.client.force_authenticate(self.confrere)
+        self.complete_purchase(self.confrere)
         response = self.client.post(self.list_url, self.payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 
@@ -88,12 +110,14 @@ class ShopReviewAPITests(APITestCase):
 
     def test_duplicate_review_is_rejected(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         self.client.post(self.list_url, self.payload, format="json")
         response = self.client.post(self.list_url, self.payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_public_list_by_shop_shows_visible_reviews(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         self.client.post(self.list_url, self.payload, format="json")
 
         self.client.force_authenticate(user=None)
@@ -110,6 +134,7 @@ class ShopReviewAPITests(APITestCase):
 
     def test_list_without_filter_returns_own_reviews(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         self.client.post(self.list_url, self.payload, format="json")
 
         self.client.force_authenticate(self.confrere)
@@ -122,6 +147,7 @@ class ShopReviewAPITests(APITestCase):
 
     def test_report_notifies_admins(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         created = self.client.post(self.list_url, self.payload, format="json")
 
         self.client.force_authenticate(self.confrere)
@@ -136,6 +162,7 @@ class ShopReviewAPITests(APITestCase):
 
     def test_owner_can_update_and_delete(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         created = self.client.post(self.list_url, self.payload, format="json")
 
         response = self.client.patch(
@@ -151,6 +178,7 @@ class ShopReviewAPITests(APITestCase):
 
     def test_buyer_cannot_hide_review(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         created = self.client.post(self.list_url, self.payload, format="json")
         response = self.client.patch(
             f"{self.list_url}{created.data['id']}/hide/", {}, format="json"
@@ -159,6 +187,7 @@ class ShopReviewAPITests(APITestCase):
 
     def test_admin_moderates_visibility(self):
         self.client.force_authenticate(self.buyer)
+        self.complete_purchase(self.buyer)
         created = self.client.post(self.list_url, self.payload, format="json")
 
         self.client.force_authenticate(self.admin)
@@ -184,10 +213,18 @@ class ShopReviewAPITests(APITestCase):
             stock=10,
         )
         Review.objects.create(
-            user=self.confrere, product=product, stars=3, comment="Correct."
+            user=self.confrere,
+            product=product,
+            stars=3,
+            comment="Correct.",
+            verified_purchase=True,
         )
         ShopReview.objects.create(
-            user=self.buyer, shop=self.seller, stars=5, comment="Excellent accueil."
+            user=self.buyer,
+            shop=self.seller,
+            stars=5,
+            comment="Excellent accueil.",
+            verified_purchase=True,
         )
 
         self.assertEqual(self.seller.shop_review_count(), 2)

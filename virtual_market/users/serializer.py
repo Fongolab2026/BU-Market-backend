@@ -97,7 +97,9 @@ class UserSerializer(serializers.ModelSerializer):
         if not password:
             raise serializers.ValidationError({"password": "Le mot de passe est requis."})
         user = User(**validated_data)
-        _validate_password(password, user)
+        # L'inscription publique impose déjà un minimum de 8 caractères sur
+        # le champ. Ne pas appliquer ici les validateurs globaux de similarité,
+        # de mot de passe courant ou numérique (ex. « 12345678 »).
         user.set_password(password)
         user.save()
         return user

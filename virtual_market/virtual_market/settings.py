@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -26,7 +27,10 @@ SECRET_KEY = 'django-insecure-t*c9*53#1bk%5^xw*p17$q&u-sxo8cri6oeywktk*3gcfuasrm
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.getenv(
+    "DJANGO_ALLOWED_HOSTS",
+    "localhost,127.0.0.1,0.0.0.0,192.168.1.204",
+).split(",")
 
 
 # Application definition
@@ -165,6 +169,11 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "admin.pagination.AdminPageNumberPagination",
 }
+
+# BU-Market Cash is the source of truth for wallet balances and order transfers.
+BU_MARKET_CASH_API_URL = os.getenv("BU_MARKET_CASH_API_URL", "")
+BU_MARKET_CASH_SERVICE_TOKEN = os.getenv("BU_MARKET_CASH_SERVICE_TOKEN", "")
+BU_MARKET_CASH_TIMEOUT = float(os.getenv("BU_MARKET_CASH_TIMEOUT", "8"))
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Votre API Django",

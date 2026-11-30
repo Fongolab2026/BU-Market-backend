@@ -145,6 +145,13 @@ class CartViewSet(viewsets.ModelViewSet):
                 )
                 product.stock -= item.quantity
                 product.save(update_fields=["stock"])
+
+            # The Cash service receives the server-calculated seller allocation.
+            # If payment fails, this database transaction rolls back the order and stock.
+            from commande.cash import pay_order
+            order.cash_payment_reference = f"bumarket:order:{order.pk}"
+            pay_order(order)
+            order.save(update_fields=["cash_payment_reference"])
             cart.items.all().delete()
 
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)

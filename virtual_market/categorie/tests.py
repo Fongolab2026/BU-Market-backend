@@ -27,6 +27,7 @@ class CategoryImageTests(APITestCase):
             password="pass12345",
             phone="0303030310",
             role=User.Role.SELLER,
+            shop_status=User.ShopStatus.VALIDATED,
         )
         self.buyer = User.objects.create_user(
             username="client", password="pass12345", phone="0404040410"
@@ -36,6 +37,12 @@ class CategoryImageTests(APITestCase):
             password="pass12345",
             phone="0505050510",
             role=User.Role.ADMIN,
+        )
+        self.pending_seller = User.objects.create_user(
+            username="vendeur_en_attente",
+            password="pass12345",
+            phone="0303030311",
+            role=User.Role.SELLER,
         )
         self.list_url = reverse("category-list")
 
@@ -49,6 +56,11 @@ class CategoryImageTests(APITestCase):
 
     def test_buyer_cannot_create_category(self):
         self.client.force_authenticate(self.buyer)
+        response = self.client.post(self.list_url, {"name": "Test"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_pending_seller_cannot_create_category(self):
+        self.client.force_authenticate(self.pending_seller)
         response = self.client.post(self.list_url, {"name": "Test"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 

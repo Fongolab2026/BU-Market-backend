@@ -45,6 +45,25 @@ class BoutiqueRequestSerializer(serializers.ModelSerializer):
     date = serializers.DateTimeField(source="created_at", read_only=True)
     owner = BoutiqueOwnerSerializer(read_only=True)
 
+    def validate(self, attrs):
+        request = self.context.get("request")
+        if request and request.method == "POST":
+            phone = (attrs.get("phone") or "").strip()
+            whatsapp = (attrs.get("whatsapp") or "").strip()
+            # À l'activation, le téléphone est prioritaire et WhatsApp sert
+            # de recours lorsqu'aucun téléphone n'a été fourni.
+            contact_number = phone or whatsapp
+            if contact_number and User.objects.filter(phone=contact_number).exclude(
+                pk=request.user.pk
+            ).exists():
+                field = "phone" if phone else "whatsapp"
+                raise serializers.ValidationError({
+                    field: [
+                        "Ce numéro est déjà associé à un autre compte. Utilisez un autre numéro."
+                    ]
+                })
+        return attrs
+
     class Meta:
         model = BoutiqueRequest
         fields = [

@@ -119,6 +119,8 @@ class OrderViewSet(viewsets.ModelViewSet):
             if item.product_id:
                 item.product.stock += item.quantity
                 item.product.save(update_fields=["stock"])
+        from .cash import refund_order
+        refund_order(order)
         order.status = Order.Status.CANCELLED
         order.save(update_fields=["status", "updated_at"])
         return order
